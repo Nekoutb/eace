@@ -6,8 +6,10 @@ use App\Domain\Auth\StaffRole;
 use App\Domain\Support\ConversationNature;
 use App\Domain\Support\ConversationStatus;
 use App\Domain\Support\MessageAuthor;
+use App\Jobs\AnswerConversationWithBot;
 use App\Models\Conversation;
 use App\Models\User;
+use App\Services\Support\SupportBotConnector;
 use App\Services\Support\TelegramNotifier;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -104,4 +106,36 @@ it('ignores the bot own posts and slash-commands in the group', function () {
         ->postJson('/telegram/webhook/s3cr3t', ['message' => ['text' => '/help', 'from' => ['first_name' => 'Rep']]])->assertOk();
 
     expect($c->fresh()->messages()->where('author', 'agent')->count())->toBe(0);
+});
+
+it('forwards a customer message sent AFTER a team reply to the Telegram thread', function () {
+    config(['services.telegram.bot_token' => 'TESTTOKEN', 'services.telegram.chat_id' => '-100123', 'niu.support.bot_enabled' => true]);
+    Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 77]])]);
+
+    $c = Conversation::query()->create(['tenant_id' => 'a', 'tenant_name' => 'Acme', 'status' => ConversationStatus::Escalated, 'telegram_message_id' => '34']);
+    $c->postMessage(MessageAuthor::Customer, 'Hello');
+    $c->postMessage(MessageAuthor::Agent, 'How can we help?', 'Team');
+    $c->postMessage(MessageAuthor::Customer, 'we need help with scanning');
+
+    (new AnswerConversationWithBot($c->id, 'fr'))->handle(app(SupportBotConnector::class));
+
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/sendMessage')
+        && str_contains((string) $request['text'], 'we need help with scanning'));
+    expect($c->fresh()->telegram_message_id)->toBe('77')                       // replies to it route back here
+        ->and($c->fresh()->messages()->where('author', 'bot')->count())->toBe(0); // bot stays silent
+});
+
+it('forwards a login-chat follow-up sent after a team reply to Telegram', function () {
+    config(['services.telegram.bot_token' => 'TESTTOKEN', 'services.telegram.chat_id' => '-100123']);
+    Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 88]])]);
+
+    test()->postJson('/help/ask', ['message' => 'First question', 'email' => 'p@x.com'])->assertOk();
+    $c = Conversation::query()->where('channel', 'login')->firstOrFail();
+    $c->forceFill(['telegram_message_id' => '40'])->save();
+    $c->postMessage(MessageAuthor::Agent, 'Hi, how can we help?', 'Team');
+
+    test()->postJson('/help/ask', ['message' => 'Still stuck on scanning'])->assertOk();
+
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), '/sendMessage')
+        && str_contains((string) $request['text'], 'Still stuck on scanning'));
 });

@@ -51,10 +51,22 @@ class AnswerConversationWithBot implements ShouldQueue
             fn ($m): bool => $m->author === MessageAuthor::Agent
         );
 
-        if ($humanReplied || in_array($conversation->status, [
+        if (in_array($conversation->status, [
             ConversationStatus::Resolved,
             ConversationStatus::Closed,
         ], true)) {
+            return;
+        }
+
+        // A human has taken over: the bot stays silent, but the customer's new
+        // message must still reach the team, or the thread goes one-way after the
+        // first Telegram reply. Thread it under the team's existing Telegram message.
+        if ($humanReplied) {
+            $latest = $conversation->messages->last();
+            if ($latest !== null && $latest->author === MessageAuthor::Customer) {
+                app(TelegramNotifier::class)->pushFollowUp($conversation, (string) $latest->body);
+            }
+
             return;
         }
 

@@ -56,6 +56,9 @@ class HelpChatController
         // Already with a human — the bot stands down; the visitor waits on the team.
         $humanReplied = $conversation->messages()->where('author', MessageAuthor::Agent->value)->exists();
         if ($humanReplied) {
+            // Still forward the message to the team's Telegram thread, so they see it.
+            app(TelegramNotifier::class)->pushFollowUp($conversation, $message);
+
             return response()->json(['reply' => (string) __('support.bot.holding'), 'escalated' => true]);
         }
 
