@@ -98,6 +98,8 @@
                 background:rgba(255,255,255,.5);border:1.5px dashed var(--g300);transition:all .18s ease}
             .niu-drop:hover{border-color:var(--g500);background:rgba(220,252,231,.6)}
             .niu-drop:focus-within{border-color:var(--g500);background:rgba(220,252,231,.6);box-shadow:0 0 0 3px rgba(34,197,94,.25)}
+            .niu-drop.is-over{border-color:var(--g600);border-style:solid;background:rgba(187,247,208,.75);box-shadow:0 0 0 4px rgba(34,197,94,.3);transform:scale(1.01)}
+            .niu-drop__dnd{display:block;margin-top:.2rem;font-size:.72rem;font-weight:600;color:var(--g700)}
             .niu-drop__icon{display:flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;flex:none;
                 border-radius:11px;color:var(--g700);background:var(--g100)}
             .niu-drop__title{display:block;font-size:.84rem;font-weight:600;color:var(--g800)}
@@ -330,25 +332,39 @@
                         @endforeach
                     </div>
                 @endif
-                <div class="niu-grid">
-                    <label class="niu-drop niu-field--full">
-                        <input type="file" wire:model="acfUpload" accept="application/pdf,image/jpeg,image/png,image/webp" class="niu-file">
+                <div class="niu-grid" x-data x-on:dragover.window.prevent x-on:drop.window.prevent>
+                    <label class="niu-drop niu-field--full"
+                        x-data="{ over: false }"
+                        x-bind:class="{ 'is-over': over }"
+                        x-on:dragenter.prevent="over = true"
+                        x-on:dragover.prevent="over = true"
+                        x-on:dragleave="if (! $el.contains($event.relatedTarget)) over = false"
+                        x-on:drop.prevent="over = false; if (! $event.dataTransfer.files.length) return; const dt = new DataTransfer(); [...$event.dataTransfer.files].slice(0, 1).forEach(f => dt.items.add(f)); $refs.file.files = dt.files; $refs.file.dispatchEvent(new Event('change', { bubbles: true }))">
+                        <input type="file" x-ref="file" wire:model="acfUpload" accept="application/pdf,image/jpeg,image/png,image/webp" class="niu-file">
                         <span class="niu-drop__icon">@svg('heroicon-o-document-arrow-up', 'niu-ico', ['aria-hidden' => 'true'])</span>
                         <span>
                             <span class="niu-drop__title">{{ __('app.ui.acf_pdf') }}</span>
                             <span class="niu-drop__hint" wire:loading.remove wire:target="acfUpload">{{ $acfUpload ? $acfUpload->getClientOriginalName() : __('app.ui.acf_help') }}</span>
                             <span class="niu-drop__hint" wire:loading wire:target="acfUpload">{{ __('app.ui.uploading') }}</span>
+                            <span class="niu-drop__dnd" wire:loading.remove wire:target="acfUpload">{{ __('app.ui.drop_or_click') }}</span>
                         </span>
                     </label>
                     @error('acfUpload') <p class="niu-err niu-field--full">{{ $message }}</p> @enderror
 
-                    <label class="niu-drop niu-field--full">
-                        <input type="file" wire:model="invoiceUploads" accept="application/pdf,image/jpeg,image/png" multiple class="niu-file">
+                    <label class="niu-drop niu-field--full"
+                        x-data="{ over: false }"
+                        x-bind:class="{ 'is-over': over }"
+                        x-on:dragenter.prevent="over = true"
+                        x-on:dragover.prevent="over = true"
+                        x-on:dragleave="if (! $el.contains($event.relatedTarget)) over = false"
+                        x-on:drop.prevent="over = false; if (! $event.dataTransfer.files.length) return; const dt = new DataTransfer(); [...$event.dataTransfer.files].forEach(f => dt.items.add(f)); $refs.file.files = dt.files; $refs.file.dispatchEvent(new Event('change', { bubbles: true }))">
+                        <input type="file" x-ref="file" wire:model="invoiceUploads" accept="application/pdf,image/jpeg,image/png" multiple class="niu-file">
                         <span class="niu-drop__icon">@svg('heroicon-o-document-magnifying-glass', 'niu-ico', ['aria-hidden' => 'true'])</span>
                         <span>
                             <span class="niu-drop__title">{{ __('app.ui.invoice_files') }}</span>
                             <span class="niu-drop__hint" wire:loading.remove wire:target="invoiceUploads">{{ count($invoices) ? __('app.ui.invoices_loaded', ['count' => count($invoices)]) : __('app.ui.invoice_files_help') }}</span>
                             <span class="niu-drop__hint" wire:loading wire:target="invoiceUploads">{{ __('app.ui.uploading') }}</span>
+                            <span class="niu-drop__dnd" wire:loading.remove wire:target="invoiceUploads">{{ __('app.ui.drop_or_click_many') }}</span>
                         </span>
                     </label>
                     @error('invoiceUploads.*') <p class="niu-err niu-field--full">{{ $message }}</p> @enderror

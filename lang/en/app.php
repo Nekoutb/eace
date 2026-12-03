@@ -633,6 +633,8 @@ return [
         'staged_remove' => 'Remove',
         'notif_acf_staged' => 'Certificate added — :count now queued. Load the next, then Run.',
         'notif_stage_empty' => 'Load a certificate (or enter a NIU) before adding it.',
+        'drop_or_click' => 'Drag and drop the file here, or click to browse.',
+        'drop_or_click_many' => 'Drag and drop one or more invoices here, or click to browse.',
         'uploading' => 'Uploading…',
         'results' => 'Results',
         'result' => 'Result',

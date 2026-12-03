@@ -635,6 +635,8 @@ return [
         'staged_remove' => 'Retirer',
         'notif_acf_staged' => 'Certificat ajouté — :count en file. Chargez le suivant, puis Lancez.',
         'notif_stage_empty' => 'Chargez un certificat (ou saisissez un NIU) avant de l’ajouter.',
+        'drop_or_click' => 'Glissez-déposez le fichier ici, ou cliquez pour parcourir.',
+        'drop_or_click_many' => 'Glissez-déposez une ou plusieurs factures ici, ou cliquez pour parcourir.',
         'uploading' => 'Téléversement…',
         'results' => 'Résultats',
         'result' => 'Résultat',
