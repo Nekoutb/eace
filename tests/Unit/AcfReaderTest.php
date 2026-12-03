@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Acf\AcfReader;
+use App\Domain\Acf\VendorRegime;
 use App\Domain\Niu\NiuNumber;
 
 beforeEach(function () {
@@ -82,4 +83,15 @@ it('reads a NIU whose final letter the DGI printed in lowercase', function () {
     $extract = (new AcfReader)->fromText($text);
 
     expect($extract->niu?->value)->toBe('M032618476808K');
+});
+
+it('keeps a multi-word régime whole so the vendor is classified (IGS, no VAT)', function () {
+    $text = "Le contribuable : ELITE ADVISORS SARLU de NIU: \nM032618476808k\nSigle : E.A \n"
+        ."Regime : IMPÔT GÉNÉRAL SYNTHÉTIQUE \nVille : DOUALA \n"
+        ."Réference ACF : 620264954241DOUALA : 27/10/2026\n";
+
+    $extract = (new AcfReader)->fromText($text);
+
+    expect($extract->regime)->toBe('IMPÔT GÉNÉRAL SYNTHÉTIQUE')
+        ->and(VendorRegime::fromLabel($extract->regime)->vatApplicable())->toBeFalse();
 });

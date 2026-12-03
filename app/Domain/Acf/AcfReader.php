@@ -99,7 +99,10 @@ final class AcfReader
 
     private function regime(string $text): ?string
     {
-        return preg_match('/(?:Tax\s+Regime|Regime)\s*[:：]\s*(\S+)/iu', $text, $m) === 1
+        // The whole label up to the line end: « IMPÔT GÉNÉRAL SYNTHÉTIQUE » must not
+        // be cut to « IMPÔT », which VendorRegime cannot classify (VAT then wrongly applies).
+        return preg_match('/(?:Tax\s+Regime|Regime)\s*[:：]\s*([^
+]+)/iu', $text, $m) === 1
             ? trim($m[1])
             : null;
     }
