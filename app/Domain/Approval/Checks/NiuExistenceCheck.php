@@ -21,6 +21,7 @@ final class NiuExistenceCheck implements Check
             return CheckResult::fail(
                 CheckKey::NiuExistence,
                 (string) __('app.check.msg.existence_invalid'),
+                'invalid',
             );
         }
 
@@ -28,10 +29,12 @@ final class NiuExistenceCheck implements Check
             ? CheckResult::pass(
                 CheckKey::NiuExistence,
                 (string) __('app.check.msg.existence_present'),
+                'present',
             )
             : CheckResult::fail(
                 CheckKey::NiuExistence,
                 (string) __('app.check.msg.existence_absent'),
+                'absent',
             );
     }
 }

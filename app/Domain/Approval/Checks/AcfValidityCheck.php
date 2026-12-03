@@ -28,23 +28,28 @@ final class AcfValidityCheck implements Check
             AcfStatus::Valid => CheckResult::pass(
                 CheckKey::AcfValidity,
                 (string) __('app.check.msg.validity_valid'),
+                'valid',
             ),
             AcfStatus::ExpiringSoon => $context->stage === VerificationStage::Recording
                 ? CheckResult::pass(
                     CheckKey::AcfValidity,
                     (string) __('app.check.msg.validity_expiring_recording'),
+                    'expiring',
                 )
                 : CheckResult::fail(
                     CheckKey::AcfValidity,
                     (string) __('app.check.msg.validity_expiring_settlement'),
+                    'expiring',
                 ),
             AcfStatus::Expired => CheckResult::fail(
                 CheckKey::AcfValidity,
                 (string) __('app.check.msg.validity_expired'),
+                'expired',
             ),
             AcfStatus::NotAuthentic => CheckResult::fail(
                 CheckKey::AcfValidity,
                 (string) __('app.check.msg.validity_not_authentic'),
+                'not_authentic',
             ),
             // No certificate at all. At settlement the document lives in the
             // certificate register — its absence means the check cannot run,
@@ -55,10 +60,12 @@ final class AcfValidityCheck implements Check
                 ? CheckResult::notPerformed(
                     CheckKey::AcfValidity,
                     (string) __('app.check.msg.validity_absent_settlement'),
+                    'absent',
                 )
                 : CheckResult::fail(
                     CheckKey::AcfValidity,
                     (string) __('app.check.msg.validity_none'),
+                    'absent',
                 ),
         };
     }

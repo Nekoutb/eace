@@ -11,9 +11,7 @@ return [
 
     'r2' => [
         'title' => 'NIU introuvable au fichier',
-        'message' => 'Le NIU n’apparaît pas au fichier des contribuables. Vérifiez les '
-            .'caractères ambigus ; à défaut, le NIU est probablement fictif — '
-            .'refusez la transaction et signalez-le.',
+        'message' => 'Le NIU ne figure pas au fichier des contribuables de la DGI. Il peut s’agir d’une erreur de saisie ou d’un NIU non immatriculé.',
     ],
 
     'r3' => [
@@ -21,8 +19,7 @@ return [
         'message_revoked' => 'Le NIU est radié : toute facture émise après la radiation est nulle '
             .'fiscalement et la TVA non déductible.',
         'title_suspended' => 'NIU suspendu',
-        'message_suspended' => 'Le NIU est suspendu : n’engagez aucun nouveau paiement tant que le '
-            .'statut n’est pas redevenu « Actif ».',
+        'message_suspended' => 'Le NIU est suspendu au fichier de la DGI.',
     ],
 
     'r4' => [
@@ -39,21 +36,17 @@ return [
 
     'r6' => [
         'title' => 'Type de NIU incohérent (P/M)',
-        'message' => 'La première lettre du NIU ne correspond pas au type attendu : le NIU '
-            .'appartient probablement au dirigeant à titre personnel, pas à l’entité '
-            .'facturante. Exigez une clarification écrite.',
+        'message' => 'La première lettre du NIU ne correspond pas au type d’entité attendu (P pour une personne physique, M pour une personne morale). Le NIU peut appartenir au dirigeant à titre personnel plutôt qu’à l’entité qui facture.',
     ],
 
     'r7' => [
         'title' => 'Discordance de raison sociale',
-        'message' => 'Le nom sur la facture diffère de la raison sociale enregistrée au '
-            .'fichier pour ce NIU. Toute discordance impose une clarification écrite.',
+        'message' => 'Le nom porté sur la facture diffère de la raison sociale enregistrée au fichier de la DGI pour ce NIU.',
     ],
 
     'r9' => [
         'title' => 'Paiement en espèces ≥ 100 000 F',
-        'message' => 'Une opération d’au moins 100 000 F payée en espèces n’ouvre pas droit '
-            .'à déduction de la TVA. Réglez par voie bancaire.',
+        'message' => 'Une opération d’au moins 100 000 F payée en espèces n’ouvre pas droit à déduction de la TVA.',
     ],
 
     'r10' => [

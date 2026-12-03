@@ -25,22 +25,27 @@ final class NiuStatusCheck implements Check
                 ? CheckResult::pass(
                     CheckKey::NiuStatus,
                     (string) __('app.check.msg.status_actif_on_file'),
+                    'active',
                 )
                 : CheckResult::fail(
                     CheckKey::NiuStatus,
                     (string) __('app.check.msg.status_actif_off_file'),
+                    'off_file',
                 ),
             FiscalisStatus::Suspendu => CheckResult::fail(
                 CheckKey::NiuStatus,
                 (string) __('app.check.msg.status_suspendu'),
+                'suspended',
             ),
             FiscalisStatus::Radie => CheckResult::fail(
                 CheckKey::NiuStatus,
                 (string) __('app.check.msg.status_radie'),
+                'revoked',
             ),
             default => CheckResult::fail(
                 CheckKey::NiuStatus,
                 (string) __('app.check.msg.status_unknown'),
+                'unknown',
             ),
         };
     }

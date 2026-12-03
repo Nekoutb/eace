@@ -11,9 +11,7 @@ return [
 
     'r2' => [
         'title' => 'NIU not found in the taxpayer file',
-        'message' => 'The NIU does not appear in the taxpayer file. Check for '
-            .'ambiguous characters; failing that, the NIU is probably fictitious — '
-            .'reject the transaction and report it.',
+        'message' => 'The NIU is not in the DGI taxpayer register. It may be a typing error or an unregistered NIU.',
     ],
 
     'r3' => [
@@ -21,8 +19,7 @@ return [
         'message_revoked' => 'The NIU has been struck off: any invoice issued after the removal is '
             .'fiscally void and the VAT is not deductible.',
         'title_suspended' => 'NIU suspended',
-        'message_suspended' => 'The NIU is suspended: do not commit to any new payment until the '
-            .'status has returned to “Active”.',
+        'message_suspended' => 'The NIU is suspended in the DGI register.',
     ],
 
     'r4' => [
@@ -39,21 +36,17 @@ return [
 
     'r6' => [
         'title' => 'Inconsistent NIU type (P/M)',
-        'message' => 'The first letter of the NIU does not match the expected type: the NIU '
-            .'probably belongs to the manager in a personal capacity, not to the invoicing '
-            .'entity. Require written clarification.',
+        'message' => 'The first letter of the NIU does not match the expected entity type (P for an individual, M for a company). The NIU may belong to the manager personally rather than to the invoicing entity.',
     ],
 
     'r7' => [
         'title' => 'Business-name mismatch',
-        'message' => 'The name on the invoice differs from the business name registered in the '
-            .'file for this NIU. Any discrepancy requires written clarification.',
+        'message' => 'The name on the invoice differs from the company name registered in the DGI register for this NIU.',
     ],
 
     'r9' => [
         'title' => 'Cash payment ≥ 100,000 F',
-        'message' => 'An operation of at least 100,000 F paid in cash does not give rise to a right '
-            .'to deduct VAT. Settle through a banking channel.',
+        'message' => 'An operation of at least 100,000 F paid in cash gives no right to deduct VAT.',
     ],
 
     'r10' => [

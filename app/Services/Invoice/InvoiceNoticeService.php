@@ -27,14 +27,23 @@ final class InvoiceNoticeService
             ];
         }
 
+        // Only items addressed to the vendor. An item from the remediation
+        // builder with no vendor action (vendor_action === null) is internal and
+        // must never reach the vendor. Plain items without that key still pass.
         $issues = collect($discrepancies)
+            ->reject(fn (array $d): bool => array_key_exists('vendor_action', $d) && blank($d['vendor_action']))
             ->map(function (array $d): string {
                 $label = (string) ($d['label'] ?? '');
                 $detail = (string) ($d['detail'] ?? '');
+                $line = $detail !== ''
+                    ? (string) __('app.notice.issue_line', ['label' => $label, 'detail' => $detail])
+                    : "• {$label}";
 
-                return $detail !== '' ? "• {$label} — {$detail}" : "• {$label}";
+                return filled($d['vendor_action'] ?? null)
+                    ? $line."\n".(string) __('app.notice.issue_request', ['request' => (string) $d['vendor_action']])
+                    : $line;
             })
-            ->implode("\n");
+            ->implode("\n\n");
 
         return [
             'subject' => (string) __('app.notice.reject_subject'),

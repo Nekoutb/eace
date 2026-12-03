@@ -70,19 +70,19 @@ final class InvoiceConformityChecker
         }
 
         if ($expectedSupplierNiu !== null) {
-            $findings[] = $this->fond(
+            $findings[] = $this->matchFond(
                 'niu_match',
                 $invoice->supplierNiu !== null && $invoice->supplierNiu->equals($expectedSupplierNiu),
-                $this->matchDetail($invoice->supplierNiu !== null ? (string) $invoice->supplierNiu : null, (string) $expectedSupplierNiu),
+                $invoice->supplierNiu !== null ? (string) $invoice->supplierNiu : null, (string) $expectedSupplierNiu,
             );
         }
 
         // The buyer the invoice names must be us (the organisation profile).
         if ($expectedClientNiu !== null) {
-            $findings[] = $this->fond(
+            $findings[] = $this->matchFond(
                 'client_niu_match',
                 $invoice->clientNiu !== null && $invoice->clientNiu->equals($expectedClientNiu),
-                $this->matchDetail($invoice->clientNiu !== null ? (string) $invoice->clientNiu : null, (string) $expectedClientNiu),
+                $invoice->clientNiu !== null ? (string) $invoice->clientNiu : null, (string) $expectedClientNiu,
             );
         }
 
@@ -92,10 +92,10 @@ final class InvoiceConformityChecker
             // Accept the primary buyer name OR any admin-registered variation.
             $candidates = $acceptedClientNames !== [] ? $acceptedClientNames : [(string) $expectedClientName];
 
-            $findings[] = $this->fond(
+            $findings[] = $this->matchFond(
                 'client_identity_match',
                 $this->nameMatchesAny($invoice->clientIdentity, $candidates),
-                $this->matchDetail($invoice->clientIdentity, $this->filled($expectedClientName) ? $expectedClientName : ($candidates[0] ?? null)),
+                $invoice->clientIdentity, $this->filled($expectedClientName) ? $expectedClientName : ($candidates[0] ?? null),
             );
         }
 
@@ -104,10 +104,10 @@ final class InvoiceConformityChecker
         // legal invoice mention, so its absence must never reject an invoice.
 
         if ($this->filled($expectedClientAddress)) {
-            $findings[] = $this->fond(
+            $findings[] = $this->matchFond(
                 'client_address_match',
                 $this->addressMatches($invoice->clientAddress, $expectedClientAddress),
-                $this->matchDetail($invoice->clientAddress, $expectedClientAddress),
+                $invoice->clientAddress, $expectedClientAddress,
             );
         }
 
@@ -361,6 +361,19 @@ final class InvoiceConformityChecker
         ]);
 
         return new ConformityFinding(ConformityType::Forme, $key, $passed, $detail);
+    }
+
+    /** A comparison finding: keeps both values so the summary can show them side by side. */
+    private function matchFond(string $key, bool $passed, ?string $invoiceValue, ?string $expected): ConformityFinding
+    {
+        return new ConformityFinding(
+            ConformityType::Fond,
+            $key,
+            $passed,
+            $this->matchDetail($invoiceValue, $expected),
+            $this->filled($invoiceValue) ? (string) $invoiceValue : null,
+            $this->filled($expected) ? (string) $expected : null,
+        );
     }
 
     private function fond(string $key, bool $passed, ?string $detail = null): ConformityFinding

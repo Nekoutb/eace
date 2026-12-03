@@ -219,6 +219,11 @@
             .niu-allgood{display:flex;align-items:center;gap:.6rem;padding:.95rem 1.1rem;border-radius:13px;font-weight:600;
                 color:var(--g800);background:var(--g100);border:1px solid var(--g200)}
             .niu-disc__lbl{font-weight:700;text-transform:uppercase;font-size:.66rem;letter-spacing:.03em;opacity:.75;margin-right:.15rem}
+            .niu-disc__group{display:flex;align-items:center;gap:.4rem;margin:.9rem 0 .5rem;font-size:.85rem;font-weight:700;color:var(--g800)}
+            .niu-disc__group:first-child{margin-top:0}
+            .niu-disc__fam{list-style:none;margin:.35rem 0 -.15rem;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft)}
+            .niu-disc__vend{display:flex;align-items:flex-start;gap:.35rem;margin-top:.2rem}
+            .niu-disc__src{margin:.3rem 0 0;font-size:.72rem;color:var(--ink-soft);opacity:.8}
             .niu-disc__act{display:flex;align-items:flex-start;gap:.35rem;color:var(--g800);font-weight:600;margin-top:.25rem}
 
             /* Conformity matrix + draft email */
@@ -629,25 +634,41 @@
             <section class="glass niu-disc">
                 <h3 class="niu-subh" style="margin-top:0">@svg('heroicon-o-chat-bubble-bottom-center-text', 'niu-ico', ['aria-hidden' => 'true']){{ __('app.ui.section_remediation') }}</h3>
                 @if (count($discrepancies))
-                    <ul class="niu-disc__list">
-                        @foreach ($discrepancies as $d)
+                    @php($colon = app()->getLocale() === 'fr' ? "\u{202F}:" : ':')
+                    {{-- Several invoices or NIUs: each name heads its group once, never on every row. --}}
+                    @foreach (collect($discrepancies)->groupBy(fn (array $d): string => (string) ($d['invoice'] ?? ($d['niu'] ?? ''))) as $groupName => $groupItems)
+                        @if ($groupName !== '')
+                            <div class="niu-disc__group">@svg(isset($groupItems[0]['invoice']) ? 'heroicon-m-document-text' : 'heroicon-m-identification', 'niu-ico', ['aria-hidden' => 'true'])<span @class(['niu-mono' => ! isset($groupItems[0]['invoice'])])>{{ $groupName }}</span></div>
+                        @endif
+                        <ul class="niu-disc__list">
+                            @php($prevFamily = null)
+                            @foreach ($groupItems as $d)
+                                @if (($d['family'] ?? null) !== null && $d['family'] !== $prevFamily)
+                                    <li class="niu-disc__fam">{{ __('app.remediation.family.'.$d['family']) }}</li>
+                                    @php($prevFamily = $d['family'])
+                                @endif
                             <li class="niu-disc__item niu-disc__item--{{ $d['severity'] ?? 'danger' }}">
                                 <span class="niu-disc__dot">@svg(($d['severity'] ?? 'danger') === 'warning' ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-x-circle', 'niu-ico', ['aria-hidden' => 'true'])</span>
                                 <div>
                                     <div class="niu-disc__t">
-                                        @isset($d['niu'])<span class="niu-disc__niu niu-mono">{{ $d['niu'] }}</span>@endisset
-                                        @isset($d['invoice'])<span class="niu-disc__niu">@svg('heroicon-m-document-text', 'niu-ico', ['aria-hidden' => 'true']){{ $d['invoice'] }}</span>@endisset
                                         <strong>{{ $d['label'] }}</strong>
                                         @if (! empty($d['article']))<span class="niu-tag">{{ $d['article'] }}</span>@endif
                                     </div>
-                                    <p class="niu-disc__d"><span class="niu-disc__lbl">{{ __('app.ui.reason_col') }}:</span> {{ $d['detail'] }}</p>
+                                    <p class="niu-disc__d"><span class="niu-disc__lbl">{{ __('app.ui.reason_col') }}{{ $colon }}</span> {{ $d['detail'] }}</p>
                                     @if (! empty($d['action']))
-                                        <p class="niu-disc__d niu-disc__act">@svg('heroicon-o-wrench-screwdriver', 'niu-ico', ['aria-hidden' => 'true'])<span><span class="niu-disc__lbl">{{ __('app.ui.action_col') }}:</span> {{ $d['action'] }}</span></p>
+                                        <p class="niu-disc__d niu-disc__act">@svg('heroicon-o-wrench-screwdriver', 'niu-ico', ['aria-hidden' => 'true'])<span><span class="niu-disc__lbl">{{ __('app.ui.action_col') }}{{ $colon }}</span> {{ $d['action'] }}</span></p>
+                                    @endif
+                                    @if (! empty($d['vendor_action']))
+                                        <p class="niu-disc__d niu-disc__vend">@svg('heroicon-o-envelope', 'niu-ico', ['aria-hidden' => 'true'])<span><span class="niu-disc__lbl">{{ __('app.ui.vendor_request_col') }}{{ $colon }}</span> {{ $d['vendor_action'] }}</span></p>
+                                    @endif
+                                    @if (count($d['sources'] ?? []) > 1)
+                                        <p class="niu-disc__src">{{ __('app.ui.grouped_checks', ['list' => implode(' · ', $d['sources'])]) }}</p>
                                     @endif
                                 </div>
                             </li>
-                        @endforeach
-                    </ul>
+                            @endforeach
+                        </ul>
+                    @endforeach
                 @else
                     <div class="niu-allgood">@svg('heroicon-o-check-badge', 'niu-ico', ['aria-hidden' => 'true']){{ __('app.ui.no_discrepancies') }}</div>
                 @endif

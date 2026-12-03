@@ -27,10 +27,12 @@ final class DocumentAuthenticityCheck implements Check
             AcfAuthenticityStatus::Authentic => CheckResult::pass(
                 CheckKey::DocumentAuthenticity,
                 (string) __('app.check.msg.auth_authentic'),
+                'authentic',
             ),
             AcfAuthenticityStatus::NotAuthentic => CheckResult::fail(
                 CheckKey::DocumentAuthenticity,
                 (string) __('app.check.msg.auth_not_authentic'),
+                'not_authentic',
             ),
             // Unverified authenticity. Be specific about WHY, and never
             // contradict the validity check (which reports on the same
@@ -42,6 +44,7 @@ final class DocumentAuthenticityCheck implements Check
                 $context->acfStatus !== null => CheckResult::fail(
                     CheckKey::DocumentAuthenticity,
                     (string) __('app.check.msg.auth_unconfirmed'),
+                    'unconfirmed',
                 ),
                 // No certificate at all — identical wording to the validity
                 // check's absent handling, so the two never contradict: neutral
@@ -49,10 +52,12 @@ final class DocumentAuthenticityCheck implements Check
                 $context->stage === VerificationStage::Settlement => CheckResult::notPerformed(
                     CheckKey::DocumentAuthenticity,
                     (string) __('app.check.msg.validity_absent_settlement'),
+                    'absent',
                 ),
                 default => CheckResult::fail(
                     CheckKey::DocumentAuthenticity,
                     (string) __('app.check.msg.validity_none'),
+                    'absent',
                 ),
             },
         };

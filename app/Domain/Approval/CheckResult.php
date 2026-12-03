@@ -16,21 +16,23 @@ final readonly class CheckResult
         public CheckKey $key,
         public ?bool $passed,
         public string $detail,
+        /** Machine-readable outcome (e.g. "absent", "expired", "suspended") used to group remediation items. */
+        public ?string $state = null,
     ) {}
 
-    public static function pass(CheckKey $key, string $detail): self
+    public static function pass(CheckKey $key, string $detail, ?string $state = null): self
     {
-        return new self($key, true, $detail);
+        return new self($key, true, $detail, $state);
     }
 
-    public static function fail(CheckKey $key, string $detail): self
+    public static function fail(CheckKey $key, string $detail, ?string $state = null): self
     {
-        return new self($key, false, $detail);
+        return new self($key, false, $detail, $state);
     }
 
-    public static function notPerformed(CheckKey $key, string $detail): self
+    public static function notPerformed(CheckKey $key, string $detail, ?string $state = null): self
     {
-        return new self($key, null, $detail);
+        return new self($key, null, $detail, $state);
     }
 
     /**
@@ -44,6 +46,7 @@ final readonly class CheckResult
             'article' => $this->key->article(),
             'passed' => $this->passed,
             'detail' => $this->detail,
+            'state' => $this->state,
         ];
     }
 }

@@ -24,6 +24,7 @@ use App\Services\Fiscalis\FiscalisStatusService;
 use App\Services\Invoice\InvoiceNoticeService;
 use App\Services\Registry\TaxpayerFileResolver;
 use App\Services\Verification\BatchVerificationService;
+use App\Services\Verification\RemediationBuilder;
 use App\Services\Verification\VerificationService;
 use App\Services\Verification\VerifyRequest;
 use App\Support\Impersonation;
@@ -700,7 +701,9 @@ class ComplianceEngine extends Page
         foreach ($verifications as $entry) {
             $label = $entry['label'];
             foreach ($this->discrepanciesFor($entry['verification']) as $item) {
-                $discrepancies[] = $label !== null ? $item + ['invoice' => $label] : $item;
+                // One invoice: its name is already in the result header, so the
+                // items carry no chip. Several: the view groups items under each name.
+                $discrepancies[] = $label !== null && count($verifications) > 1 ? $item + ['invoice' => $label] : $item;
             }
         }
         $this->discrepancies = $discrepancies;
@@ -1023,61 +1026,7 @@ class ComplianceEngine extends Page
      */
     private function discrepanciesFor(Verification $verification): array
     {
-        $items = [];
-
-        foreach ($verification->checks ?? [] as $check) {
-            // `?? true` would swallow a stored null — a not-performed check —
-            // so read the key explicitly to keep the three states apart.
-            $passed = array_key_exists('passed', $check) ? $check['passed'] : true;
-
-            if ($passed === false) {
-                $items[] = [
-                    'kind' => 'check',
-                    'label' => $check['label'] ?? '',
-                    'article' => $check['article'] ?? '',
-                    'detail' => $check['detail'] ?? '',
-                    'action' => (string) __('app.remediation.check'),
-                    'severity' => 'danger',
-                ];
-            } elseif ($passed === null) {
-                $items[] = [
-                    'kind' => 'check',
-                    'label' => $check['label'] ?? '',
-                    'article' => $check['article'] ?? '',
-                    'detail' => $check['detail'] ?? '',
-                    'action' => (string) __('app.remediation.check_not_performed'),
-                    'severity' => 'warning',
-                ];
-            }
-        }
-
-        foreach ($verification->invoice_checks ?? [] as $finding) {
-            if (($finding['passed'] ?? true) === false) {
-                $items[] = [
-                    'kind' => 'conformity',
-                    'label' => $finding['label'] ?? '',
-                    'article' => 'CGI art. 150',
-                    'detail' => filled($finding['detail'] ?? null)
-                        ? (string) $finding['detail']
-                        : (string) __('app.conformity.type_'.($finding['type'] ?? 'forme')),
-                    'action' => (string) __('app.remediation.conformity'),
-                    'severity' => 'danger',
-                ];
-            }
-        }
-
-        foreach ($verification->triggered_rules ?? [] as $rule) {
-            $items[] = [
-                'kind' => 'rule',
-                'label' => $rule['title'] ?? '',
-                'article' => $rule['article'] ?? '',
-                'detail' => $rule['message'] ?? '',
-                'action' => (string) __('app.remediation.rule'),
-                'severity' => 'warning',
-            ];
-        }
-
-        return $items;
+        return app(RemediationBuilder::class)->build($verification);
     }
 
     private function filled(?string $value): bool
