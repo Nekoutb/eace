@@ -1,8 +1,17 @@
 <x-filament-panels::page>
+    <script src="{{ asset('js/eace/packet-zone.js') }}?v={{ @filemtime(public_path('js/eace/packet-zone.js')) }}"></script>
+    @vite('resources/js/packet-reader.js')
     @php
         $isRecording = $this->stage !== 'settlement';
         $canRecord = $this->canRecord();
         $canSettle = $this->canSettle();
+
+        // The single « Dossier fournisseur » upload (browser-side page sorting).
+        $packetConfig = [
+            'ownNiu' => \App\Models\OrganizationProfile::current()->entity_niu,
+            'maxOriginal' => 12 * 1024 * 1024,
+            't' => __('app.packet.js'),
+        ];
 
         // Pass / fail / not-run presentation for a single test cell.
         $pill = function (?bool $passed): array {
@@ -104,6 +113,33 @@
                 border-radius:11px;color:var(--g700);background:var(--g100)}
             .niu-drop__title{display:block;font-size:.84rem;font-weight:600;color:var(--g800)}
             .niu-drop__hint{display:block;font-size:.76rem;color:var(--ink-soft);overflow-wrap:anywhere}
+            .niu-pk{display:flex;flex-direction:column;gap:.55rem}
+            .niu-pk__review{border:1.5px solid var(--g200);border-radius:14px;padding:.9rem 1rem;background:rgba(255,255,255,.75)}
+            .niu-pk__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;font-size:.86rem;color:var(--g800)}
+            .niu-pk__head span{font-size:.76rem;color:var(--ink-soft)}
+            .niu-pk__hint{font-size:.76rem;color:var(--ink-soft);margin:.25rem 0 0}
+            .niu-pk__pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.7rem;margin:.75rem 0}
+            .niu-pk__page{margin:0;border:1.5px solid #e2e8e4;border-radius:11px;padding:.4rem;background:#fff;display:flex;flex-direction:column;gap:.35rem}
+            .niu-pk__page img{width:100%;height:160px;object-fit:contain;object-position:top;background:#f6f7f6;border-radius:7px}
+            .niu-pk__page.is-guess{border-style:dashed;border-color:#f59e0b}
+            .niu-pk__page.is-pending{border-color:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22)}
+            .niu-pk__no{display:flex;justify-content:space-between;font-size:.7rem;font-weight:700;color:#4b5563}
+            .niu-pk__no em{font-style:normal;color:#b45309;font-weight:600}
+            .niu-pk__seg{display:flex;gap:2px;background:#f1f3f2;border-radius:8px;padding:2px}
+            .niu-pk__seg button{flex:1;border:0;background:transparent;font-size:.68rem;font-weight:600;padding:.3rem .15rem;border-radius:6px;cursor:pointer;color:#4b5563}
+            .niu-pk__seg button.on{background:#fff;color:var(--g800);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+            .niu-pk__seg button.on[data-type=acf]{color:#b62015}
+            .niu-pk__niu{font-family:ui-monospace,monospace;font-size:.66rem;color:#4b5563;overflow-wrap:anywhere}
+            .niu-pk__sum{font-size:.8rem;font-weight:600;color:#1f2937;margin:0 0 .45rem}
+            .niu-pk__line{font-size:.8rem;padding:.5rem .7rem;border-radius:9px;margin:0 0 .7rem}
+            .niu-pk__line.is-match{background:var(--g100);color:var(--g900)}
+            .niu-pk__line.is-mismatch{background:#fef2f2;color:#991b1b}
+            .niu-pk__line.is-no_acf,.niu-pk__line.is-unknown{background:#fffbeb;color:#92400e}
+            .niu-pk__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem}
+            .niu-pk__done{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;font-size:.82rem;
+                padding:.7rem .9rem;border-radius:12px;background:var(--g100);color:var(--g900)}
+            .niu-pk__link{border:0;background:none;color:var(--g700);font-size:.76rem;font-weight:600;text-decoration:underline;cursor:pointer;padding:.1rem 0;justify-self:start;align-self:flex-start}
+            .dark .niu-pk__review,.dark .niu-pk__page{background:rgba(17,24,39,.6);border-color:#374151}
             .niu-file{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0}
 
             /* Scan extract panel */
@@ -337,8 +373,77 @@
                         @endforeach
                     </div>
                 @endif
-                <div class="niu-grid" x-data x-on:dragover.window.prevent x-on:drop.window.prevent>
-                    <label class="niu-drop niu-field--full"
+                <div class="niu-grid" x-data="{ separate: false }" x-on:dragover.window.prevent x-on:drop.window.prevent>
+                    {{-- One upload for the whole vendor packet: the browser reads every
+                         page, proposes invoice / ACF / other, the user confirms, then
+                         the split files go through the two zones below. --}}
+                    <div class="niu-pk niu-field--full" wire:ignore x-data="eacePacket(@js($packetConfig))" x-show="! separate">
+                        <label class="niu-drop"
+                            x-show="state === 'drop' || state === 'reading'"
+                            x-bind:class="{ 'is-over': over }"
+                            x-on:dragenter.prevent="over = true"
+                            x-on:dragover.prevent="over = true"
+                            x-on:dragleave="if (! $el.contains($event.relatedTarget)) over = false"
+                            x-on:drop.prevent="over = false; load($event.dataTransfer.files)">
+                            <input type="file" class="niu-file" accept="application/pdf,image/jpeg,image/png" multiple
+                                x-bind:disabled="state === 'reading'"
+                                x-on:change="load($event.target.files); $event.target.value = ''">
+                            <span class="niu-drop__icon">@svg('heroicon-o-document-duplicate', 'niu-ico', ['aria-hidden' => 'true'])</span>
+                            <span>
+                                <span class="niu-drop__title">{{ __('app.packet.title') }}</span>
+                                <span class="niu-drop__hint" x-show="state === 'drop'">{{ __('app.packet.help') }}</span>
+                                <span class="niu-drop__hint" x-show="state === 'reading'" x-text="t.reading.replace(':n', progress)"></span>
+                                <span class="niu-drop__dnd" x-show="state === 'drop'">{{ __('app.packet.drop') }}</span>
+                            </span>
+                        </label>
+
+                        <div class="niu-pk__review" x-show="state === 'review' || state === 'sending'" x-cloak>
+                            <div class="niu-pk__head">
+                                <strong>{{ __('app.packet.review_title') }}</strong>
+                                <span x-text="files.map(f => f.name).join(', ')"></span>
+                            </div>
+                            <p class="niu-pk__hint">{{ __('app.packet.review_hint') }}</p>
+                            <div class="niu-pk__pages">
+                                <template x-for="p in pages" x-bind:key="p.id">
+                                    <figure class="niu-pk__page" x-bind:class="{ 'is-pending': ! p.type, 'is-guess': p.type && ! p.sure }">
+                                        <span class="niu-pk__no">
+                                            <span x-text="t.page.replace(':n', p.id)"></span>
+                                            <em x-show="! p.type">{{ __('app.packet.to_sort') }}</em>
+                                            <em x-show="p.type && ! p.sure">{{ __('app.packet.to_check') }}</em>
+                                        </span>
+                                        <img x-bind:src="p.thumb" alt="">
+                                        <div class="niu-pk__seg" role="group">
+                                            <button type="button" data-type="invoice" x-bind:class="{ on: p.type === 'invoice' }" x-bind:aria-pressed="p.type === 'invoice'" x-on:click="setType(p, 'invoice')">{{ __('app.packet.type.invoice') }}</button>
+                                            <button type="button" data-type="acf" x-bind:class="{ on: p.type === 'acf' }" x-bind:aria-pressed="p.type === 'acf'" x-on:click="setType(p, 'acf')">{{ __('app.packet.type.acf') }}</button>
+                                            <button type="button" data-type="other" x-bind:class="{ on: p.type === 'other' }" x-bind:aria-pressed="p.type === 'other'" x-on:click="setType(p, 'other')">{{ __('app.packet.type.other') }}</button>
+                                        </div>
+                                        <span class="niu-pk__niu" x-show="p.nius.length" x-text="'NIU ' + p.nius.join(', ')"></span>
+                                    </figure>
+                                </template>
+                            </div>
+                            <p class="niu-pk__sum" x-text="summary"></p>
+                            <p class="niu-pk__line" x-bind:class="'is-' + niuState" x-text="niuMessage"></p>
+                            <div class="niu-pk__actions">
+                                <button type="button" class="niu-btn niu-btn--sm" x-bind:disabled="! canConfirm" x-on:click="confirm()">
+                                    <span x-show="state !== 'sending'">{{ __('app.packet.confirm') }}</span>
+                                    <span x-show="state === 'sending'">{{ __('app.packet.sending') }}</span>
+                                </button>
+                                <span class="niu-pk__hint" x-show="pending > 0" x-text="t.pending.replace(':n', pending)"></span>
+                                <button type="button" class="niu-pk__link" x-on:click="reset()">{{ __('app.packet.restart') }}</button>
+                            </div>
+                        </div>
+
+                        <div class="niu-pk__done" x-show="state === 'done'" x-cloak>
+                            <span x-text="doneMessage"></span>
+                            <button type="button" class="niu-pk__link" x-on:click="reset()">{{ __('app.packet.another') }}</button>
+                        </div>
+
+                        <p class="niu-err" x-show="error" x-text="error" x-cloak></p>
+                        <button type="button" class="niu-pk__link" x-on:click="separate = true">{{ __('app.packet.separate_link') }}</button>
+                    </div>
+                    <button type="button" class="niu-pk__link niu-field--full" x-show="separate" x-cloak x-on:click="separate = false">{{ __('app.packet.packet_link') }}</button>
+
+                    <label class="niu-drop niu-field--full" x-show="separate" x-cloak
                         x-data="{ over: false }"
                         x-bind:class="{ 'is-over': over }"
                         x-on:dragenter.prevent="over = true"
@@ -356,7 +461,7 @@
                     </label>
                     @error('acfUpload') <p class="niu-err niu-field--full">{{ $message }}</p> @enderror
 
-                    <label class="niu-drop niu-field--full"
+                    <label class="niu-drop niu-field--full" x-show="separate" x-cloak
                         x-data="{ over: false }"
                         x-bind:class="{ 'is-over': over }"
                         x-on:dragenter.prevent="over = true"

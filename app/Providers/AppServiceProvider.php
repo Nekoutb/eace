@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Domain\Approval\FourCheckEvaluator;
 use App\Domain\Invoice\InvoiceReader;
+use App\Domain\Packet\PageClassifier;
 use App\Domain\Risk\RegistryResolver;
 use App\Domain\Risk\RiskEngine;
 use App\Http\Middleware\EnforcePasswordRotation;
@@ -25,6 +26,8 @@ use App\Services\Fiscalis\FiscalisConnector;
 use App\Services\Invoice\AzureInvoiceReader;
 use App\Services\Invoice\ClaudeInvoiceReader;
 use App\Services\Invoice\FakeInvoiceReader;
+use App\Services\Packet\ClaudePageClassifier;
+use App\Services\Packet\FakePageClassifier;
 use App\Services\Registry\DgiExportDownloader;
 use App\Services\Registry\FakeRegistryResolver;
 use App\Services\Registry\TaxpayerFileResolver;
@@ -95,6 +98,16 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return new FakeAcfOcr;
+        });
+
+        // Vendor packet: sorts a scanned page with no text layer. Fake = unsorted.
+        $this->app->bind(PageClassifier::class, function () {
+            $key = config('services.anthropic.key');
+            if (filled($key)) {
+                return new ClaudePageClassifier((string) $key, (string) config('services.anthropic.model'));
+            }
+
+            return new FakePageClassifier;
         });
 
         // Customer-service bot: live Claude when enabled AND a key is set, else the

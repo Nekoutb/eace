@@ -1,3 +1,14 @@
+# Scanned vendor packets (invoice + ACF + other pages) run to several MB.
+# Livewire caps each temporary upload at 12 MB; PHP must accept at least that.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 20M
+    php_value post_max_size 25M
+</IfModule>
+<IfModule php_module>
+    php_value upload_max_filesize 20M
+    php_value post_max_size 25M
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

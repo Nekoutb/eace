@@ -9,6 +9,7 @@ use App\Domain\Approval\CheckKey;
 use App\Domain\Approval\VerificationStage;
 use App\Domain\Invoice\InvoiceData;
 use App\Domain\Invoice\InvoiceReader;
+use App\Domain\Packet\PageClassifier;
 use App\Filament\App\Resources\Verifications\VerificationResource;
 use App\Models\AcfCertificate;
 use App\Models\OrganizationProfile;
@@ -70,6 +71,18 @@ class ComplianceEngine extends Page
      * @var array<int, TemporaryUploadedFile>
      */
     public $invoiceUploads = [];
+
+    /**
+     * The original vendor packet (invoice + ACF + other pages in one scan),
+     * kept as evidence beside the split documents. The browser splits it; the
+     * server only stores the original, its SHA-256 and the confirmed page map.
+     *
+     * @var TemporaryUploadedFile|null
+     */
+    public $packetUpload = null;
+
+    /** @var array{path: string, sha256: string, name: string, map: array<int, array{page: int, type: string}>}|null */
+    public ?array $packet = null;
 
     public ?string $rawInput = null;
 
@@ -224,6 +237,81 @@ class ComplianceEngine extends Page
         // action. The screenshot + verdict are stored on the certificate, which
         // the verification then links to.
         $this->authenticateDocument($certificate);
+    }
+
+    /**
+     * Sort one scanned packet page that has no text layer. The browser sends a
+     * small JPEG of the page; the answer is only a hint the user confirms.
+     *
+     * @return array{type: string, niu: ?string}
+     */
+    public function classifyPacketPage(string $dataUrl): array
+    {
+        Impersonation::denyIfReadOnly();
+
+        $prefix = 'data:image/jpeg;base64,';
+        if (! str_starts_with($dataUrl, $prefix) || strlen($dataUrl) > 1_000_000) {
+            return ['type' => 'unknown', 'niu' => null];
+        }
+
+        $bytes = base64_decode(substr($dataUrl, strlen($prefix)), true);
+        if ($bytes === false || $bytes === '') {
+            return ['type' => 'unknown', 'niu' => null];
+        }
+
+        try {
+            return app(PageClassifier::class)->classify($bytes, 'image/jpeg');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['type' => 'unknown', 'niu' => null];
+        }
+    }
+
+    /** The original packet arrived: stage it with its fingerprint until the run. */
+    public function updatedPacketUpload(): void
+    {
+        Impersonation::denyIfReadOnly();
+
+        if (! $this->packetUpload instanceof TemporaryUploadedFile) {
+            return;
+        }
+
+        $this->validate(['packetUpload' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:12288']]);
+
+        $bytes = (string) file_get_contents($this->packetUpload->getRealPath());
+        $name = $this->packetUpload->getClientOriginalName();
+
+        if ($this->packet !== null) {
+            app(EvidenceStore::class)->delete($this->packet['path']);
+        }
+
+        $this->packet = [
+            'path' => app(EvidenceStore::class)->putStaging($name, $bytes),
+            'sha256' => hash('sha256', $bytes),
+            'name' => $name,
+            'map' => $this->packet['map'] ?? [],
+        ];
+        $this->packetUpload = null;
+    }
+
+    /**
+     * The user confirmed which page is what. Kept with the packet evidence.
+     *
+     * @param  array<int, mixed>  $map
+     */
+    public function setPacketMap(array $map): void
+    {
+        $clean = [];
+        foreach ($map as $row) {
+            if (is_array($row) && is_numeric($row['page'] ?? null) && in_array($row['type'] ?? null, ['invoice', 'acf', 'other'], true)) {
+                $clean[] = ['page' => (int) $row['page'], 'type' => (string) $row['type']];
+            }
+        }
+
+        if ($this->packet !== null) {
+            $this->packet['map'] = $clean;
+        }
     }
 
     /**
@@ -423,6 +511,25 @@ class ComplianceEngine extends Page
             $store->delete($invoiceStagingRef);
         }
 
+        // The original vendor packet: stored once, with the first invoice of
+        // its group, beside a JSON page map that ties it to the split files.
+        if ($this->packet !== null) {
+            $bytes = (string) ($store->get($this->packet['path']) ?? '');
+            if ($bytes !== '') {
+                $stem = 'dossier-fournisseur-'.substr($this->packet['sha256'], 0, 12);
+                $ext = strtolower(pathinfo($this->packet['name'], PATHINFO_EXTENSION)) ?: 'pdf';
+                $ref = $store->putEvidence($context, $stem.'.'.$ext, $bytes, EvidenceStore::TYPE_EVIDENCE);
+                app(EvidenceTimestampService::class)->seal($ref, $bytes);
+                $store->putEvidence($context, $stem.'.json', (string) json_encode([
+                    'original_name' => $this->packet['name'],
+                    'sha256' => $this->packet['sha256'],
+                    'pages' => $this->packet['map'],
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), EvidenceStore::TYPE_EVIDENCE);
+            }
+            $store->delete($this->packet['path']);
+            $this->packet = null;
+        }
+
         if ($this->fiscalisSnapshotPath !== null) {
             $bytes = (string) ($store->get($this->fiscalisSnapshotPath) ?? '');
             if ($bytes !== '') {
@@ -493,7 +600,7 @@ class ComplianceEngine extends Page
         $this->reset([
             'acfUpload', 'acfReference', 'rawInput', 'invoiceUploads', 'invoices',
             'invoiceAmount', 'invoiceName', 'fiscalisSnapshotPath', 'fiscalisPresence',
-            'fiscalisCheckedAt', 'acfAuthLabel',
+            'fiscalisCheckedAt', 'acfAuthLabel', 'packetUpload', 'packet',
         ]);
 
         Notification::make()->title(__('app.ui.notif_acf_staged', ['count' => count($this->stagedAcfs)]))->success()->send();
@@ -518,6 +625,9 @@ class ComplianceEngine extends Page
             if (is_string($invoice['path'] ?? null)) {
                 $store->delete($invoice['path']);
             }
+        }
+        if (is_string($group['packet']['path'] ?? null)) {
+            $store->delete($group['packet']['path']);
         }
 
         array_splice($this->stagedAcfs, $index, 1);
@@ -594,6 +704,7 @@ class ComplianceEngine extends Page
             'fiscalisPresence' => $this->fiscalisPresence,
             'fiscalisCheckedAt' => $this->fiscalisCheckedAt,
             'acfAuthLabel' => $this->acfAuthLabel,
+            'packet' => $this->packet,
         ];
     }
 
@@ -616,6 +727,7 @@ class ComplianceEngine extends Page
         $this->fiscalisSnapshotPath = is_string($group['fiscalisSnapshotPath'] ?? null) ? $group['fiscalisSnapshotPath'] : null;
         $this->fiscalisPresence = is_string($group['fiscalisPresence'] ?? null) ? $group['fiscalisPresence'] : null;
         $this->fiscalisCheckedAt = is_string($group['fiscalisCheckedAt'] ?? null) ? $group['fiscalisCheckedAt'] : null;
+        $this->packet = is_array($group['packet'] ?? null) ? $group['packet'] : null;
 
         $rawInput = filled($this->rawInput) ? trim((string) $this->rawInput) : null;
         if (blank($rawInput)) {
